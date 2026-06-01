@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCN/主播解约赔偿案例可视化报告</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #07080a;
+      --surface-1: #101216;
+      --surface-2: #171a20;
+      --surface-3: #20242c;
+      --hairline: #2b303a;
+      --hairline-strong: #3b4350;
+      --ink: #f4f6f8;
+      --ink-muted: #c8d0dc;
+      --ink-subtle: #8f9aab;
+      --ink-faint: #687386;
+      --primary: #7c8cff;
+      --primary-strong: #aab4ff;
+      --good: #4ecf8f;
+      --warn: #f4c35d;
+      --bad: #ff7b7b;
+      --blue: #6cb6ff;
+      --purple: #b79cff;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: "SF Pro Display", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.65;
+      letter-spacing: 0;
+    }
+
+    a { color: var(--primary-strong); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .shell {
+      width: min(1320px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 64px;
+    }
+
+    header {
+      border: 1px solid var(--hairline);
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 28px;
+    }
+
+    .eyebrow {
+      color: var(--primary-strong);
+      font-size: 13px;
+      font-weight: 650;
+      margin: 0 0 10px;
+    }
+
+    h1, h2, h3 { line-height: 1.22; margin: 0; letter-spacing: 0; }
+    h1 { max-width: 900px; font-size: 40px; font-weight: 720; }
+    h2 { font-size: 24px; font-weight: 700; }
+    h3 { font-size: 17px; font-weight: 680; }
+    p { margin: 0; color: var(--ink-muted); }
+
+    .lead {
+      max-width: 980px;
+      margin-top: 16px;
+      color: var(--ink-muted);
+      font-size: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .button {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      color: var(--ink);
+      min-height: 40px;
+      padding: 8px 12px;
+      font: 600 14px/1.2 var(--sans);
+      cursor: pointer;
+    }
+    .button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .button:hover { border-color: var(--primary-strong); }
+
+    .grid { display: grid; gap: 14px; }
+    .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px 0; }
+    .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .panel {
+      border: 1px solid var(--hairline);
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .metric .value {
+      display: block;
+      font-family: var(--mono);
+      font-size: 30px;
+      line-height: 1.1;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .metric .label { display: block; color: var(--ink-subtle); font-size: 13px; margin-top: 8px; }
+
+    section { margin-top: 18px; }
+    .section-head { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 12px; }
+    .section-head p { max-width: 760px; font-size: 14px; }
+
+    .tagline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: var(--surface-2);
+      color: var(--ink-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .tag.good { color: #b9f7d8; border-color: rgba(78, 207, 143, .45); }
+    .tag.warn { color: #ffe2a0; border-color: rgba(244, 195, 93, .45); }
+    .tag.bad { color: #ffc1c1; border-color: rgba(255, 123, 123, .45); }
+    .tag.blue { color: #c8e3ff; border-color: rgba(108, 182, 255, .45); }
+
+    .bar-row { display: grid; grid-template-columns: 118px 1fr 46px; gap: 10px; align-items: center; margin: 10px 0; }
+    .bar-label { color: var(--ink-muted); font-size: 13px; }
+    .bar-track { height: 12px; background: var(--surface-3); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--primary); }
+    .bar-value { font-family: var(--mono); color: var(--ink-subtle); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    .callout {
+      border-left: 3px solid var(--primary);
+      background: var(--surface-2);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) 170px 170px 170px;
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    input, select {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      color: var(--ink);
+      padding: 8px 10px;
+      font: 14px/1.2 var(--sans);
+    }
+    input:focus, select:focus, button:focus { outline: 2px solid rgba(124, 140, 255, .65); outline-offset: 1px; }
+
+    .table-wrap { overflow: auto; border: 1px solid var(--hairline); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; min-width: 1180px; background: var(--surface-1); }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+    th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; color: var(--ink-subtle); font-size: 12px; text-align: left; }
+    td { font-size: 13px; color: var(--ink-muted); }
+    tbody tr:hover { background: rgba(124, 140, 255, .06); }
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+    .case-title { color: var(--ink); font-weight: 650; min-width: 190px; }
+    .note { max-width: 300px; }
+
+    .pill {
+      display: inline-flex;
+      min-height: 24px;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+      color: var(--ink-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .pill.strong { color: #b9f7d8; }
+    .pill.medium { color: #d8ccff; }
+    .pill.weak { color: #ffd0a8; }
+
+    .list { margin: 10px 0 0; padding-left: 18px; color: var(--ink-muted); }
+    .list li { margin: 7px 0; }
+
+    .formula {
+      font-family: var(--mono);
+      color: var(--ink);
+      background: #0b0d11;
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      padding: 12px;
+      overflow: auto;
+      font-size: 13px;
+    }
+
+    details {
+      border: 1px solid var(--hairline);
+      background: var(--surface-1);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    summary { cursor: pointer; color: var(--ink); font-weight: 650; }
+
+    .small { color: var(--ink-subtle); font-size: 12px; }
+
+    @media (max-width: 980px) {
+      .metrics, .two, .three { grid-template-columns: 1fr; }
+      .filters { grid-template-columns: 1fr; }
+      h1 { font-size: 30px; }
+      header { padding: 20px; }
+      .shell { width: min(100% - 20px, 1320px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">MCN / 主播解约赔偿案例研究</p>
+      <h1>网红、主播与 MCN 解约纠纷可视化谈判报告</h1>
+      <p class="lead">基于法院官网、中国法院网、央视、最高法相关报道、中新网、澎湃政务及补充媒体/律师案例，对 30+ 个公开案例进行结构化整理；另按“商单资源不足、剪辑/运营交付不达标、机构义务未量化”补抓 28 个相似事实页面。报告重点服务谈判：赔偿金额如何被法院压低、律师费何时支持、审理周期大致多久，以及“粉丝增长每个 3 元”条款可能如何被裁判。注意：这是公开可检索样本，不是所有最新裁判的穷尽清单。</p>
+      <div class="toolbar">
+        <a class="button primary" href="#personalized">你的情境策略</a>
+        <a class="button primary" href="#matrix">查看案例矩阵</a>
+        <a class="button" href="#fan-clause">粉丝 3 元条款</a>
+        <a class="button" href="#negotiation">谈判清单</a>
+        <button class="button" type="button" id="exportCsv">导出 CSV</button>
+      </div>
+      <div class="tagline">
+        <span class="tag good">强来源优先</span>
+        <span class="tag blue">Crawler 抓取 + 人工核验</span>
+        <span class="tag blue">定向补抓 28 个相似页面</span>
+        <span class="tag warn">弱来源单独标注</span>
+        <span class="tag">生成日期：2026-06-01</span>
+      </div>
+    </header>
+
+    <section class="grid metrics" aria-label="核心指标">
+      <div class="panel metric"><span class="value" id="caseCount">0</span><span class="label">结构化案例线索</span></div>
+      <div class="panel metric"><span class="value" id="medianRatio">0%</span><span class="label">样本中位支持率</span></div>
+      <div class="panel metric"><span class="value" id="denyCount">0</span><span class="label">违约金被驳回或撤诉</span></div>
+      <div class="panel metric"><span class="value" id="feeCount">0</span><span class="label">律师费被支持样本</span></div>
+    </section>
+
+    <section class="grid two">
+      <div class="panel">
+        <h2>谈判结论</h2>
+        <ul class="list">
+          <li>法院一般不按合同写的“天价违约金”机械照判，核心看实际损失、可得利益、履行时间、前期投入、主播过错、MCN 是否违约以及格式条款提示说明。</li>
+          <li>短期履约、低收益、学生/新人、MCN 证据薄弱的案件，支持率常落在 0% 到 10% 区间；成熟主播跳槽到竞品平台、已有显著收益和流量的案件，支持率会明显抬高。</li>
+          <li>律师费不是自动由主播承担。通常要有合同约定、委托代理合同、发票/付款凭证，并且金额合理、必要；律师函费、过高费用或缺少证据常被驳回或压低。</li>
+          <li>小红书单独平台案例公开材料较少。可核验案例多是抖音、直播平台、短视频账号混合场景；涉及小红书的样本主要出现在培训资料、达人账号运营权或跨平台账号争议中。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>裁判支持率分布</h2>
+        <div id="ratioBars" aria-label="支持率分布图"></div>
+        <p class="small">支持率按“判赔违约金或赔偿额 / MCN 主张额”估算；撤诉、驳回、仅返还签约金按违约金 0 计。个别公开稿未披露完整金额，按文本可得数字保守处理。</p>
+      </div>
+    </section>
+
+    <section id="personalized" class="panel">
+      <div class="section-head">
+        <div>
+          <h2>针对你的当前矛盾：商单不足 + 剪辑交付不达标</h2>
+          <p>你现在的核心不是“单纯想走”，而是机构长期无法提供足够商业资源，剪辑/运营交付达不到合作目的，且合同又没有把机构义务量化。公开案例对这个情境的提示是：要把主观不满意转成可举证的履约缺口。</p>
+        </div>
+      </div>
+      <div class="grid three">
+        <div class="callout">
+          <h3>最有利的谈判主轴</h3>
+          <p>合同目的在于获得商单、运营、剪辑、推广等核心服务。若机构长期没有真实商单对接、剪辑返修反复或不交付、运营复盘缺席，就应由机构说明其到底履行了哪些核心义务，以及这些投入如何形成可赔损失。</p>
+        </div>
+        <div class="callout">
+          <h3>最大的诉讼风险</h3>
+          <p>合同未量化机构义务时，法院可能认为“支持不够”只是履行瑕疵，不当然构成根本违约。若你直接停更、退会、接私单或加入竞品，对方仍可能主张你先违约，法院再按实际损失酌定一笔违约金。</p>
+        </div>
+        <div class="callout">
+          <h3>更稳的解约路径</h3>
+          <p>先书面催告并限定改善期：要求对方明确未来 30 天内商单对接数量、剪辑交付标准、返修时限、运营排期和复盘频率。若仍无法履行，再以合同目的难以实现、高额违约金缺少损失基础为主线谈无责或低成本解除。</p>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:14px">
+        <table>
+          <thead>
+            <tr>
+              <th>相似案例/线索</th><th>与你事实的连接点</th><th>裁判或谈判启示</th><th>来源等级</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div class="case-title">广东何某与 MCN 解约 660 万余元索赔案</div></td>
+              <td>MCN 未能提供合同约定专业服务，账号运营保障和供应链支持不足。</td>
+              <td>主播解除未被认定违法，MCN 的高额违约金、律师费等请求被驳回，二审维持。适合作为“机构核心服务不到位时，高额索赔基础薄弱”的强论据。</td>
+              <td><span class="pill strong">强来源</span><br><a href="http://www.gd.chinanews.com.cn/2024/2024-09-30/437173.shtml" target="_blank" rel="noreferrer">中新网广东</a></td>
+            </tr>
+            <tr>
+              <td><div class="case-title">蒲某主张 MCN 支持不够案</div></td>
+              <td>合同写明设备调试、场控、剪辑视频、流量投放等服务；聊天记录显示主播认为剪辑和运营支持不足。</td>
+              <td>法院认可 MCN 未全程、及时提供设备调试、场控、剪辑等服务，但认为双方均有瑕疵，尚未导致合同目的完全无法实现；主播擅自退会仍赔 6 万。它提示：必须证明“长期、核心、严重”而不是一般不满意。</td>
+              <td><span class="pill medium">中等来源</span><br><a href="https://www.163.com/dy/article/J4IPBC0K05565DT6.html" target="_blank" rel="noreferrer">网易号案例评析</a></td>
+            </tr>
+            <tr>
+              <td><div class="case-title">黄某诉创客公司运营扶持案</div></td>
+              <td>主播主张 MCN 运营扶持不足、分成欠付并要求解除。</td>
+              <td>法院认为 MCN 已提交孵化推广证据，主播对效果不满但未证明根本违约；合同解除但主播赔 20 万。它是反面样本：如果证据只停留在“对方效果不好”，风险较高。</td>
+              <td><span class="pill medium">中等来源</span><br><a href="https://www.163.com/dy/article/IPSIC9F805565DT6.html" target="_blank" rel="noreferrer">网易号案例评析</a></td>
+            </tr>
+            <tr>
+              <td><div class="case-title">海南视频文案服务未完成案</div></td>
+              <td>合作方约定制作 120 条视频文案，仅完成 57 条，经催促仍未完成。</td>
+              <td>法院认定服务内容未完成导致合同目的不能实现，解除合同并按完成比例退还 52,500 元。虽不是 MCN 主播案，但能类比“剪辑/文案交付可量化时，未完成比例会直接影响责任”。</td>
+              <td><span class="pill strong">强来源</span><br><a href="http://www.hinews.cn/news/system/2025/01/16/033254015.shtml" target="_blank" rel="noreferrer">南海网/法院报道</a></td>
+            </tr>
+            <tr>
+              <td><div class="case-title">吴女士签约主播 50 万违约金案</div></td>
+              <td>主播抗辩经纪公司未提供流量支持、短视频制作、包装设计、演艺机会。</td>
+              <td>因主播签约不到 10 日即停止履行，法院认为支持义务需要一定履行时间，不采纳其抗辩；但公司未证明损失，50 万调为 6 万。它提示：要证明问题已经持续一段时间，并留出催告改善过程。</td>
+              <td><span class="pill medium">中等来源</span><br><a href="https://www.fadada.com/notice/detail-19028.html" target="_blank" rel="noreferrer">武侯法院转引</a></td>
+            </tr>
+            <tr>
+              <td><div class="case-title">南京女主播解约被索赔 18 万余元案</div></td>
+              <td>若你的工作内容、时长、纪律、收入构成受机构严格管理，并有保底/工资属性，可能涉及劳动关系而非纯合作。</td>
+              <td>公开报道称法院按实际履行认定劳动关系，因未经劳动仲裁前置程序，裁定驳回 MCN 全部诉讼请求。仅在你具备工资、考勤、管理从属性时使用。</td>
+              <td><span class="pill medium">中等来源</span><br><a href="https://finance.sina.com.cn/jjxw/2026-01-27/doc-inhitszt7463849.shtml" target="_blank" rel="noreferrer">新浪财经转引</a></td>
+            </tr>
+            <tr>
+              <td><div class="case-title">“散养达人”类解约经验文章</div></td>
+              <td>文章讨论几个月无商单、无文案脚本、无拍摄剪辑、无投流推广的散养情形。</td>
+              <td>只能作为谈判辅助，不宜单独作为法律论据。它的价值在于帮你整理事实语言：没有商单、没有剪辑、没有运营动作，就要求机构逐项举证，而不是接受笼统索赔。</td>
+              <td><span class="pill weak">弱来源</span><br><a href="https://www.sohu.com/a/797144603_100053114" target="_blank" rel="noreferrer">律师/自媒体经验</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid two" style="margin-top:14px">
+        <div class="callout">
+          <h3>你现在要补齐的证据</h3>
+          <ul class="list">
+            <li>商单：每月对接数量、品牌名称、是否真实报价、是否成交、卡在哪一步、由谁跟进。</li>
+            <li>剪辑：原片、成片、返修意见、未按时交付记录、交付质量问题截图、你自行剪辑或外包的替代成本。</li>
+            <li>运营：选题会、脚本、排期、复盘、投流、账号诊断、数据报表；没有就保留“催要后仍未提供”的聊天记录。</li>
+            <li>收益：签约前后收入、商单金额、平台结算、公司分成、未结算款，证明合作没有实现预期商业目的。</li>
+          </ul>
+        </div>
+        <div class="callout">
+          <h3>建议发给公司的协商口径</h3>
+          <p>我希望协商解除，而不是逃避合同。签约后的核心矛盾是：机构长期无法提供足够商单资源，剪辑/运营交付无法满足账号持续增长和商业化需要，且合同未明确量化机构应承担的商单、剪辑、投流、复盘义务。请公司在书面回复中列明已实际履行的商单对接、剪辑交付、运营投入、费用凭证和损失计算；如无法证明，请以互不追责或低成本补偿方式解除合作。若公司坚持继续履行，也请书面承诺未来 30 天内的可量化交付标准，否则合同目的已难以实现。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid three">
+      <div class="panel">
+        <h3>法院压低赔偿的常见理由</h3>
+        <ul class="list">
+          <li>MCN 未证明实际投入、投流、拍摄、培训、运营成本。</li>
+          <li>合同履行很短，收益很低，预期利益高度不确定。</li>
+          <li>违约条款是格式条款，未充分提示说明。</li>
+          <li>MCN 存在违约、低俗引导、拖欠收益或不诚信履行。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>法院支持较高金额的常见理由</h3>
+        <ul class="list">
+          <li>主播已经形成稳定粉丝、收入、商业价值。</li>
+          <li>明确违反独家合作或跳槽到竞品平台。</li>
+          <li>MCN 能证明平台流量、培训推广、合同收益基础。</li>
+          <li>主播过错明显，且抗辩证据不足。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>律师费裁判口径</h3>
+        <ul class="list">
+          <li>支持样本：5000 元、6000 元、1.2 万元、3.832 万元。</li>
+          <li>驳回样本：律师函费 2000 元、合同未明确或非必要支出。</li>
+          <li>谈判时要求 MCN 出示合同约定、委托合同、发票、付款记录、当地收费合理性。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="duration" class="panel">
+      <div class="section-head">
+        <h2>判决时长与诉讼成本</h2>
+        <p>公开报道很少同时披露立案、开庭、一审、二审的完整日期。以下是结合民事程序和案例线索的实务区间，不应理解为确定承诺。</p>
+      </div>
+      <div class="grid three">
+        <div class="callout">
+          <h3>一审时长</h3>
+          <p>普通程序通常 6 个月内审结；简易程序通常 3 个月内审结。MCN 合同纠纷若事实简单、证据清楚，常见谈判预期可按 3 到 6 个月估算。</p>
+        </div>
+        <div class="callout">
+          <h3>二审时长</h3>
+          <p>上诉后通常再增加约 3 个月，复杂或补证案件可能更久。熊猫直播指导案例从 2018 年起诉到 2020 年二审，属于高价值复杂样本。</p>
+        </div>
+        <div class="callout">
+          <h3>律师费区间</h3>
+          <p>简易主播合同纠纷市场报价常见为 5000 到 30000 元起；标的较大、二审或反诉可能为 30000 到 100000 元以上。最终由各地、律师、复杂度决定。</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:14px">
+        <h3>样本中可见的时长线索</h3>
+        <p>熊猫直播指导案例从 2018 年起诉到 2020 年二审，属于高价值复杂争议；浦北小颖案从 2023 年 4 月停播事实到 2024 年报道二审维持，至少跨越一年事实周期；上海奉贤狄某案从 2022 年 1 月停播到 2023 年报道，公开材料显示争议持续约一年半。多数公开稿没有披露立案日，因此本报告只给“诉讼预期区间”，不做逐案审限统计。</p>
+      </div>
+    </section>
+
+    <section id="fan-clause" class="panel">
+      <div class="section-head">
+        <h2>“粉丝增长每个 3 元”条款会怎样判</h2>
+        <p>这种条款本质上通常会被放进违约金或损失预估条款框架审查，而不是自动按粉丝数乘以 3 元判赔。</p>
+      </div>
+      <div class="grid two">
+        <div>
+          <p class="formula">MCN 可能主张：赔偿额 = max(合同固定违约金, 新增粉丝数 × 3 元, 未履行期预期收益, 实际投入)</p>
+          <ul class="list">
+            <li>最接近的公开样本是“粉丝数量的 3 倍人民币”条款。法院并未只看公式，而是结合合同收益、公司损失、账号归属、主播过错等因素判断。</li>
+            <li>若 MCN 只拿出粉丝增长截图，无法证明这些粉丝由其服务直接贡献、真实可变现、与收益存在稳定转化关系，法院大概率会要求酌减。</li>
+            <li>如果新增粉丝来自主播自身内容、自然流量、平台算法、已有账号基础，或者 MCN 未按约提供投流/拍摄/商务资源，应明显削弱 3 元/粉的说服力。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>谈判时可要求对方逐项举证</h3>
+          <ul class="list">
+            <li>签约时基准粉丝数、解约时粉丝数、剔除异常粉/僵尸粉后的数据。</li>
+            <li>每次投流、拍摄、剪辑、运营、商务对接的合同、发票、付款凭证。</li>
+            <li>MCN 行为与粉丝增长之间的因果链，而不是笼统说“账号涨粉了”。</li>
+            <li>粉丝增长实际转化为收入的记录，如广告报价、成交佣金、直播流水、平台结算。</li>
+            <li>合同条款是否属于格式条款，签署时是否对高额后果作出醒目提示和解释。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:14px">
+        <h3>模拟口径</h3>
+        <p>若 MCN 主张新增 5 万粉 × 3 元 = 15 万元，法院不会只做乘法。若履约 1 到 2 个月、收益低、MCN 投入证据薄弱，公开样本显示可能被压到 0 到 3 万元，甚至只支持返还签约金或设备损失；若主播已成熟、MCN 投入和收益证据充分、且跳槽到竞品平台，支持比例会显著提高。</p>
+      </div>
+    </section>
+
+    <section id="matrix" class="panel">
+      <div class="section-head">
+        <div>
+          <h2>30+ 案例矩阵</h2>
+          <p>可用关键词、来源等级、结果类型筛选。金额为公开材料可核验口径，未披露或仅概括的地方已做保守标注；部分二级媒体/律师文章为补充线索，强度以“来源”列为准。</p>
+        </div>
+      </div>
+      <div class="filters">
+        <input id="search" type="search" placeholder="搜索：小红书、律师费、学生、跳槽、驳回">
+        <select id="tier"><option value="all">全部来源</option><option value="strong">强来源</option><option value="medium-strong">较强来源</option><option value="medium">中等来源</option><option value="weak">弱来源</option></select>
+        <select id="result"><option value="all">全部结果</option><option value="驳回/撤诉">驳回/撤诉</option><option value="低支持">低支持</option><option value="中支持">中支持</option><option value="高支持">高支持</option></select>
+        <select id="fee"><option value="all">律师费全部</option><option value="supported">律师费被支持</option><option value="rejected">律师费被驳回/未支持</option><option value="unknown">未披露</option></select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>案例</th><th>年份</th><th>平台/场景</th><th>MCN 主张</th><th>法院结果</th><th>支持率</th><th>律师费</th><th>裁判逻辑</th><th>来源</th>
+            </tr>
+          </thead>
+          <tbody id="caseRows"></tbody>
+        </table>
+      </div>
+      <p class="small" id="visibleCount" style="margin-top:10px"></p>
+    </section>
+
+    <section id="negotiation" class="grid two">
+      <div class="panel">
+        <h2>和老板/MCN 谈判的底稿</h2>
+        <ul class="list">
+          <li>先承认合同风险，但把话题拉回“法院会按实际损失、证据和公平原则裁量”。</li>
+          <li>要求对方列明损失构成，不接受笼统的“公司培养了你”“涨粉就是损失”。</li>
+          <li>把未结算收益、MCN 未履约、低俗/擦边要求、拖欠报酬、账号权限、合同格式条款一并列入抵扣或抗辩。</li>
+          <li>建议谈判锚点：短期低收益样本按 0 到 10% 主张额；有一定投入但证据一般按 10% 到 30%；成熟头部跳槽或收益显著才进入更高区间。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>可直接提出的证据清单</h2>
+        <ul class="list">
+          <li>请提供合同签署时对违约金/粉丝 3 元条款的提示说明证据。</li>
+          <li>请提供每一笔拍摄、剪辑、投流、妆造、培训、场地、商务对接费用的发票和付款凭证。</li>
+          <li>请提供新增粉丝与 MCN 服务之间的因果证明，以及粉丝实际变现数据。</li>
+          <li>请提供律师费委托合同、发票、付款记录，并说明为何属于必要合理费用。</li>
+          <li>请先结清我已产生但未分配的收益，再讨论是否存在可抵扣赔偿。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="grid two">
+      <div class="panel">
+        <h2>方法与证据等级</h2>
+        <ul class="list">
+          <li>抓取方式：使用 Crawl4AI 0.8.6 抓取正文，配合搜索引擎候选池、Jina Reader 页面读取和 360 搜索直连解析；本轮另按你的事实关键词定向补抓 28 个页面。</li>
+          <li>强来源：法院官网、中国法院网、央视、最高法/中新网/新华网等。</li>
+          <li>较强来源：澎湃政务、地方政法网、地方新闻媒体转引法院稿。</li>
+          <li>中等/弱来源：门户转引、自媒体、律师文章、知乎文章。报告保留但不作为唯一强论据。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>使用边界</h2>
+        <ul class="list">
+          <li>本报告是谈判参考和公开案例研究，不构成律师正式法律意见。</li>
+          <li>同一案由在不同地区、不同证据条件下差异很大，最终结果取决于合同、聊天记录、履约证据、收益流水和法官裁量。</li>
+          <li>“粉丝 3 元”分析采用最接近的公开类比案例和违约金裁判规则，并不表示已找到同文同款条款的高置信法院官网案例。</li>
+          <li>如果已收到律师函或起诉材料，应尽快让律师按合同和证据做个案分析，尤其注意答辩期、管辖权异议、证据提交期限。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>来源索引</h2>
+      <div id="sourceIndex" class="grid two" style="margin-top:12px"></div>
+    </section>
+  </main>
+
+  <script>
+    const cases = [
+      {id:1, title:'上海长宁俞女士解除独家代理协议案', year:2023, platform:'短视频达人/商务广告', tier:'medium-strong', source:'澎湃政务转上海高院', url:'https://www.thepaper.cn/newsDetail_forward_25505025', claim:2000000, award:600000, ratio:30, result:'中支持', fee:'unknown', feeText:'未披露', logic:'合同可解除，但违约责任不当然免除；MCN 的 200 万主张缺乏完整依据，综合履行期限、粉丝增长、收入、预期利益酌定 60 万。'},
+      {id:2, title:'北京大兴晓棠等 9 名女孩“素人网红”案', year:2024, platform:'抖音/小红书素人孵化', tier:'strong', source:'央视新闻', url:'http://ysxw.cctv.cn/article.html?item_id=5661646729104365825', claim:260000, award:0, ratio:0, result:'驳回/撤诉', fee:'rejected', feeText:'索赔含律师费，撤诉/未支持', logic:'MCN 签约前承诺无需直播，后以拒绝直播索赔；培训、拍摄、投流费用被认为证据不足或价格异常，原告撤诉，线索移送公安。'},
+      {id:3, title:'苏州虎丘虚拟主播“中之人”小史案', year:2024, platform:'虚拟主播/直播', tier:'strong', source:'央视新闻', url:'http://ysxw.cctv.cn/article.html?item_id=15879102384879124325', claim:50000, award:6200, ratio:12.4, result:'低支持', fee:'unknown', feeText:'未披露', logic:'虚拟形象可复用，真人演员与虚拟形象不具强身份同一性；直接损失 4000 元、可得利益 1610 元，违约金调为 7000 元并扣未发收入。'},
+      {id:4, title:'苏州崔某拒绝销售劣质商品案', year:2021, platform:'直播带货', tier:'medium-strong', source:'澎湃新闻', url:'https://www.thepaper.cn/newsDetail_forward_14383513', claim:500000, award:0, ratio:0, result:'驳回/撤诉', fee:'unknown', feeText:'未披露', logic:'MCN 要求虚假宣传劣质商品，主播拒绝带货系避免违法风险，不构成违约；50 万违约金及返还收益请求被驳回。'},
+      {id:5, title:'四川自贸区小王等 4 名在校大学生主播案', year:2024, platform:'大学生兼职直播', tier:'strong', source:'法院官网/央视复核', url:'http://tfxqcdfy.scssfw.gov.cn/article/detail/2024/08/id/8056629.shtml', claim:300000, award:3000, ratio:1, result:'低支持', fee:'unknown', feeText:'未披露', logic:'合约仅履行半个月，工作室投入有限，学生缺少签约经验，30 万违约金明显过高，酌情支持 3000 元。'},
+      {id:6, title:'最高法指导案例 189 熊猫直播李某跳槽案', year:2022, platform:'游戏直播/独家平台', tier:'strong', source:'最高法/中新网/澎湃', url:'https://www.chinanews.com.cn/sh/2022/12-11/9912684.shtml', claim:3000000, award:2600000, ratio:86.7, result:'高支持', fee:'rejected', feeText:'反诉律师费 2 万未支持', logic:'头部主播在竞品平台直播构成违约。实际损失难量化时，可按主播收益、平台投入、流量、商业价值酌定，300 万调为 260 万。'},
+      {id:7, title:'吉林船营小徐直播两个月赚 2000 元案', year:2025, platform:'新人主播/停播', tier:'strong', source:'央视/工人日报', url:'https://news.cctv.com/2025/11/20/ARTInSxbtfJjeFHJHpGI7iGY251120.shtml', claim:50000, award:1000, ratio:2, result:'低支持', fee:'unknown', feeText:'未披露', logic:'履行仅两个月、收益低、行业新人法律意识不足、公司证据不足，5 万违约金调至 1000 元。'},
+      {id:8, title:'嘉兴南湖小蓝开播 463 分钟案', year:2025, platform:'娱乐演艺直播', tier:'medium-strong', source:'法院官网转中国法院网', url:'https://sxszzy.shanxify.gov.cn/article/detail/2025/10/id/9005705.shtml', claim:600000, award:90000, ratio:15, result:'中支持', fee:'unknown', feeText:'未披露', logic:'签约金 4.5 万且实际开播仅 463 分钟，构成违约；但 60 万过高，按成本、预期、履行情况酌定 9 万。'},
+      {id:9, title:'山东张店何某某退出公会及小号直播案', year:2022, platform:'探探/抖音直播', tier:'strong', source:'山东法院官网', url:'http://tazy.sdcourt.gov.cn/zbzdqfy/379234/436873/8862121/index.html', claim:1000000, award:300000, ratio:30, result:'中支持', fee:'supported', feeText:'律师费 38320 元支持，另保全保险费、公证费支持', logic:'主播根本违约；合同有效。法院综合合作期、投入、主播影响力、收益和预期，判 30 万并支持合理诉讼成本。'},
+      {id:10, title:'广东何某与 MCN 解约 660 万余元索赔案', year:2024, platform:'抖音直播/MCN 服务', tier:'strong', source:'中新网广东', url:'http://www.gd.chinanews.com.cn/2024/2024-09-30/437173.shtml', claim:6600000, award:0, ratio:0, result:'驳回/撤诉', fee:'rejected', feeText:'索赔含律师费，未支持', logic:'MCN 未能提供合同约定专业服务、未保障账号运营、供应链不足且不诚信排班，主播解除不违法，违约金请求被驳回，二审维持。'},
+      {id:11, title:'广西浦北小颖无故停播 20 天案', year:2024, platform:'直播合作关系', tier:'strong', source:'中国法院网/人民法院报', url:'https://www.chinacourt.org/article/detail/2024/05/id/7953038.shtml', claim:52000, award:40000, ratio:76.9, result:'高支持', fee:'unknown', feeText:'未披露', logic:'病假后无证明持续停播 20 天。约定少播一天 2000 元与日均收益接近，法院支持 4 万，二审维持。'},
+      {id:12, title:'郑州航空港王某身体原因停播案', year:2023, platform:'才艺直播/格式条款', tier:'strong', source:'中国法院网', url:'https://www.chinacourt.org/article/detail/2023/07/id/7422986.shtml', claim:180000, award:10000, ratio:5.6, result:'低支持', fee:'rejected', feeText:'合同写律师费但未作为金额支持', logic:'300 万违约责任条款属格式条款且未提示说明，MCN 无法证明实际损失，18 万索赔被酌定为 1 万。'},
+      {id:13, title:'广州南沙小冯反复跳槽案', year:2021, platform:'游戏/视频直播独家合作', tier:'strong', source:'新华网/羊城晚报', url:'http://www.news.cn/legal/2021-11/30/c_1128116588.htm', claim:2000000, award:1000000, ratio:50, result:'高支持', fee:'unknown', feeText:'未披露', logic:'大学生主播签约后多平台反复跳槽，违约明显；法院认为 200 万过高，判赔 100 万。'},
+      {id:14, title:'广州花都李某因病停播案', year:2022, platform:'演艺经纪直播', tier:'strong', source:'中新网/工人日报', url:'https://www.chinanews.com.cn/sh/2022/02-10/9672956.shtml', claim:200000, award:20000, ratio:10, result:'低支持', fee:'unknown', feeText:'未披露', logic:'公司投入不显著，主播有病历且公司知悉；20 万明显过高，一审判 2 万，二审维持。'},
+      {id:15, title:'江西全南小美擅自停播案', year:2025, platform:'直播合作合同', tier:'medium-strong', source:'江西全南法院', url:'https://qnxfy.jxfy.gov.cn/article/detail/2025/11/id/9077087.shtml', claim:30000, award:10000, ratio:33.3, result:'中支持', fee:'unknown', feeText:'未披露', logic:'按未履行期间预期损失 3 万余元估算，但需扣除运营成本和主播已有贡献，酌定按损失 30% 即 1 万余元。'},
+      {id:16, title:'刘某擅自停播与设备损失案', year:2025, platform:'直播独家合作', tier:'medium-strong', source:'澎湃政务/中国法院网', url:'https://www.thepaper.cn/newsDetail_forward_32542882', claim:30000, award:6000, ratio:20, result:'中支持', fee:'unknown', feeText:'未披露', logic:'主播停播失联构成违约，但运营方推广义务证据不足，3 万违约金调为 6000 元；另判设备损失 4000 元。'},
+      {id:17, title:'甘肃庆阳张某私自停播并小号导流案', year:2026, platform:'直播带货/账号导流', tier:'medium-strong', source:'甘肃政法网', url:'https://www.gszfw.gov.cn/Show/369404', claim:300000, award:80000, ratio:26.7, result:'中支持', fee:'unknown', feeText:'未披露', logic:'主播停播、小号直播、给第三方账号导流，过错明显；120 万合同违约金和 30 万诉请均过高，判 8 万。'},
+      {id:18, title:'雁江刘某三个月后停播案', year:2024, platform:'互联网直播演艺', tier:'medium-strong', source:'雁江长安网', url:'https://www.yj.ziyangpeace.gov.cn/azsf/20240618/2883537.html', claim:200000, award:50000, ratio:25, result:'中支持', fee:'supported', feeText:'律师代理费 1.2 万支持；签约奖金 5 万返还', logic:'擅自停播构成违约；返还签约奖、支持律师费，20 万违约金按过错、投入、发展前景酌定 5 万。'},
+      {id:19, title:'邛崃蔡某保底期离职案', year:2024, platform:'主播经纪协议', tier:'medium-strong', source:'凉山长安网/四川法治报', url:'https://www.liangshanpeace.gov.cn/shzl/20240123/2836023.html', claim:30000, award:10000, ratio:33.3, result:'中支持', fee:'supported', feeText:'律师费 5000 元支持，居间损失 8333 元支持', logic:'保底期内单方解除构成违约；3 万违约金调为 1 万，另支持居间损失和律师费。'},
+      {id:20, title:'忻州独家艺人擅自新账号直播案', year:2023, platform:'独家艺人经济合作', tier:'medium-strong', source:'山西忻州中院', url:'https://sxxzzy.shanxify.gov.cn/article/detail/2023/09/id/7510088.shtml', claim:100000, award:15000, ratio:15, result:'中支持', fee:'unknown', feeText:'未披露', logic:'擅自新账号直播并不履行义务构成违约；预期利益高度不确定，结合过错、日常收益酌定 15000 元。'},
+      {id:21, title:'赵女士拒绝“擦边舞”解约案', year:2026, platform:'舞蹈主播/公序良俗', tier:'medium', source:'新浪/封面新闻转引央视', url:'http://k.sina.com.cn/article_1496814565_593793e502001ycxe.html', claim:200000, award:0, ratio:0, result:'驳回/撤诉', fee:'rejected', feeText:'律师费请求被驳回', logic:'MCN 指导含明显违背公序良俗的低俗内容，主播亦有一定过错；解除合作协议，返还签约费，驳回违约金和律师费。'},
+      {id:22, title:'段某拒绝暧昧聊天被解约案', year:2024, platform:'聊天/才艺主播', tier:'medium', source:'新浪财经转引法院案例', url:'https://finance.sina.com.cn/jjxw/2024-12-16/doc-inczqyfc2972879.shtml', claim:100000, award:0, ratio:0, result:'驳回/撤诉', fee:'rejected', feeText:'10 万违约金及律师费不予支持', logic:'MCN 要求与观众暧昧聊天违反公序良俗且违约在先，主播拒绝并停播不构成违约。'},
+      {id:23, title:'重庆大足小诺停播并转移粉丝案', year:2022, platform:'抖音主播/粉丝转移', tier:'medium', source:'上游新闻/重庆法治报', url:'https://www.cqcb.com/fazhi/2022-08-08/4983447.html', claim:300000, award:60000, ratio:20, result:'中支持', fee:'rejected', feeText:'索赔含律师费，公开结果仅称各项损失 6 万余', logic:'停播 38 天并向自有账号转移粉丝，构成违约；30 万主张调为 6 万余，二审维持。'},
+      {id:24, title:'息烽主播直播 10 天后断播案', year:2023, platform:'艺人演艺经纪合同', tier:'medium', source:'搜狐转贵州日报', url:'https://www.sohu.com/a/685647473_121106687', claim:200000, award:10000, ratio:5, result:'低支持', fee:'supported', feeText:'违约金及律师费合计 1 万余元', logic:'主播收首期合作费后直播 10 天断播，但公司未证明实际损失和扶持义务，违约金及律师费仅支持 1 万余元，二审维持。'},
+      {id:25, title:'天津张某停播被索赔 31 万案', year:2022, platform:'直播经纪协议', tier:'medium', source:'网易转天津高法', url:'https://www.163.com/dy/article/HFMLKE830514QH2U.html', claim:310000, award:123000, ratio:39.7, result:'中支持', fee:'unknown', feeText:'未披露', logic:'五年合同仅履行五个月，18 万预期收益违约金调为 1.8 万；9 万解约费和 1.5 万签约费作为实际损失计入，总计 12.3 万。'},
+      {id:26, title:'芜湖弋江未成年人小张停播案', year:2025, platform:'未成年人主播', tier:'medium', source:'中安在线', url:'http://ah.anhuinews.com/mssh/202509/t20250919_8792641.html', claim:80000, award:0, ratio:0, result:'驳回/撤诉', fee:'unknown', feeText:'未披露', logic:'签约时未满 18 岁，合同效力和公平性受审查；MCN 无法证明有效培养和头部价值，违约金被驳回，仅返还 5000 元签约金。'},
+      {id:27, title:'苏州小许抖音和小红书账号运营权案', year:2024, platform:'抖音/小红书红人经纪', tier:'medium', source:'网易转工人日报', url:'https://www.163.com/dy/article/J503DR23055631EV.html', claim:420000, award:12000, ratio:2.9, result:'低支持', fee:'unknown', feeText:'未披露', logic:'合同兼具劳动与民事属性。劳动项不作为违约责任，民事预期利益按 10% 折算为 1.2 万；账号运营权归公司。'},
+      {id:28, title:'典激公司与柏某抖音账号及粉丝 3 倍条款案', year:2024, platform:'抖音账号/粉丝价值', tier:'medium', source:'网易号案例评析', url:'https://www.163.com/dy/article/J23JLB6V05565DT6.html', claim:700000, award:700000, ratio:100, result:'高支持', fee:'rejected', feeText:'律师费 2 万未支持', logic:'合同写“现金收入 100 倍或粉丝数量 3 倍人民币取高”。法院支持 70 万，但核心论证仍看公司收益、账号推广损失和主播过错，不宜机械外推。'},
+      {id:29, title:'沈阳某文化传媒诉张某某预期收益案', year:2025, platform:'主播提前解约', tier:'medium', source:'搜狐法律文章', url:'https://www.sohu.com/a/863717955_121808393', claim:1705708, award:1705708, ratio:100, result:'高支持', fee:'unknown', feeText:'未披露', logic:'文章称法院支持返还 20 万、预期收益 1605708 元及 10 万违约金。因来源为二级文章，需以裁判文书复核后再作强论据。'},
+      {id:30, title:'深圳夏婧主播跳槽预期利益案', year:2020, platform:'网红主播/平台跳槽', tier:'medium', source:'齐鲁网转载', url:'http://news.iqilu.com/china/gedi/2020/0820/4625101.shtml', claim:370000, award:166573.44, ratio:45, result:'中支持', fee:'unknown', feeText:'未披露', logic:'独家主播半年创造 7 万利润后跳槽。法院按前 6 个月收益推算后 24 个月预期利益，扣除公司分成成本后判 16.6 万余元。'},
+      {id:31, title:'上海奉贤狄某停播退签约金案', year:2023, platform:'网络主播停播', tier:'medium', source:'凤凰网转澎湃/法院', url:'https://news.ifeng.com/c/8R7tEYB6fJN', claim:100000, award:15000, ratio:15, result:'中支持', fee:'supported', feeText:'律师费 5000 元支持，签约金 1 万返还', logic:'停播 306 天构成违约；10 万违约金调为 1.5 万，另返还签约金 1 万、支持律师费 5000 元。'},
+      {id:32, title:'北京通州齐女士返乡未复岗案', year:2022, platform:'电商/演艺直播', tier:'medium', source:'网易转北青/通州法院', url:'https://www.163.com/dy/article/HLO09UVG0514R9KQ.html', claim:150000, award:10000, ratio:6.7, result:'低支持', fee:'unknown', feeText:'未披露', logic:'在校期间签独家经纪合同，返乡后未复岗构成违约；15 万至 800 万违约区间过高，法院调为 1 万。'},
+      {id:33, title:'泉州剡某消极直播案', year:2022, platform:'主播消极直播/解除', tier:'medium', source:'网易转泉州政法', url:'https://www.163.com/dy/article/HL8B386S0534AAR4.html', claim:199053.6, award:40000, ratio:20.1, result:'中支持', fee:'supported', feeText:'律师费 6000 元支持，律师函费 2000 元不支持', logic:'法院结合 MCN 前期投入、主播违约、身体情况及仍有直播等因素，将违约金调为 4 万；诉讼律师费支持，律师函费非必要。'}
+    ];
+
+    const tierLabel = {'strong':'强来源','medium-strong':'较强来源','medium':'中等来源','weak':'弱来源'};
+    const fmtMoney = value => value == null ? '未披露' : new Intl.NumberFormat('zh-CN', {style:'currency', currency:'CNY', maximumFractionDigits:0}).format(value);
+    const ratioLabel = value => value == null ? '未披露' : `${value.toFixed(value % 1 ? 1 : 0)}%`;
+
+    function renderMetrics() {
+      const ratios = cases.map(item => item.ratio).filter(value => value != null).sort((a, b) => a - b);
+      const mid = ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0;
+      document.getElementById('caseCount').textContent = cases.length;
+      document.getElementById('medianRatio').textContent = ratioLabel(mid);
+      document.getElementById('denyCount').textContent = cases.filter(item => item.result === '驳回/撤诉').length;
+      document.getElementById('feeCount').textContent = cases.filter(item => item.fee === 'supported').length;
+
+      const buckets = [
+        ['0%', cases.filter(item => item.ratio === 0).length, 'var(--bad)'],
+        ['0-10%', cases.filter(item => item.ratio > 0 && item.ratio <= 10).length, 'var(--warn)'],
+        ['10-30%', cases.filter(item => item.ratio > 10 && item.ratio <= 30).length, 'var(--primary)'],
+        ['30-60%', cases.filter(item => item.ratio > 30 && item.ratio <= 60).length, 'var(--blue)'],
+        ['60%+', cases.filter(item => item.ratio > 60).length, 'var(--good)']
+      ];
+      const max = Math.max(...buckets.map(item => item[1]), 1);
+      document.getElementById('ratioBars').innerHTML = buckets.map(([label, count, color]) => `
+        <div class="bar-row"><span class="bar-label">${label}</span><span class="bar-track"><span class="bar-fill" style="width:${(count / max) * 100}%;background:${color}"></span></span><span class="bar-value">${count}</span></div>
+      `).join('');
+    }
+
+    function tierClass(tier) {
+      if (tier === 'strong') return 'strong';
+      if (tier === 'medium-strong') return 'medium';
+      if (tier === 'weak') return 'weak';
+      return 'medium';
+    }
+
+    function renderTable() {
+      const query = document.getElementById('search').value.trim().toLowerCase();
+      const tier = document.getElementById('tier').value;
+      const result = document.getElementById('result').value;
+      const fee = document.getElementById('fee').value;
+      const filtered = cases.filter(item => {
+        const haystack = `${item.title} ${item.platform} ${item.logic} ${item.feeText}`.toLowerCase();
+        return (!query || haystack.includes(query)) && (tier === 'all' || item.tier === tier) && (result === 'all' || item.result === result) && (fee === 'all' || item.fee === fee);
+      });
+      document.getElementById('caseRows').innerHTML = filtered.map(item => `
+        <tr>
+          <td><div class="case-title">${item.id}. ${item.title}</div></td>
+          <td class="num">${item.year}</td>
+          <td>${item.platform}</td>
+          <td class="num">${fmtMoney(item.claim)}</td>
+          <td class="num">${fmtMoney(item.award)}</td>
+          <td><span class="pill">${ratioLabel(item.ratio)}</span><br><span class="small">${item.result}</span></td>
+          <td>${item.feeText}</td>
+          <td class="note">${item.logic}</td>
+          <td><span class="pill ${tierClass(item.tier)}">${tierLabel[item.tier]}</span><br><a href="${item.url}" target="_blank" rel="noreferrer">${item.source}</a></td>
+        </tr>
+      `).join('');
+      document.getElementById('visibleCount').textContent = `当前显示 ${filtered.length} / ${cases.length} 条。`;
+    }
+
+    function renderSources() {
+      document.getElementById('sourceIndex').innerHTML = cases.map(item => `
+        <details>
+          <summary>${item.id}. ${item.title}</summary>
+          <p class="small">来源等级：${tierLabel[item.tier]}；来源：<a href="${item.url}" target="_blank" rel="noreferrer">${item.source}</a></p>
+        </details>
+      `).join('');
+    }
+
+    function exportCsv() {
+      const header = ['id','title','year','platform','tier','claim','award','ratio','result','feeText','source','url','logic'];
+      const escapeCell = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
+      const csv = [header.join(','), ...cases.map(item => header.map(key => escapeCell(item[key])).join(','))].join('\n');
+      const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'mcn_cases.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    document.querySelectorAll('#search, #tier, #result, #fee').forEach(element => element.addEventListener('input', renderTable));
+    document.getElementById('exportCsv').addEventListener('click', exportCsv);
+    renderMetrics();
+    renderTable();
+    renderSources();
+  </script>
+</body>
+</html>
